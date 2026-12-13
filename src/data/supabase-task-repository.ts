@@ -157,6 +157,8 @@ function throwDataError(
  * Supabase implementation of the UI-facing repository contract.
  * Construct it only after Auth has returned a verified user; RLS remains the
  * authoritative ownership check for every query and mutation.
+ * Bind every request to this instance's owner so a shared-client session change
+ * cannot retarget pending operations to the next account.
  */
 export class SupabaseTaskRepository implements TaskRepository {
   private readonly client: TaskFlowSupabaseClient;
@@ -181,6 +183,7 @@ export class SupabaseTaskRepository implements TaskRepository {
     const { data, error } = await this.client
       .from("tasks")
       .select("*")
+      .eq("user_id", this.userId)
       .order("completed", { ascending: true })
       .order("due_date", { ascending: true })
       .order("due_time", { ascending: true, nullsFirst: false })
@@ -199,6 +202,7 @@ export class SupabaseTaskRepository implements TaskRepository {
     const { error } = await this.client
       .from("tasks")
       .delete()
+      .eq("user_id", this.userId)
       .in("migration_key", LEGACY_SAMPLE_MIGRATION_KEYS);
 
     if (error) {
@@ -212,6 +216,7 @@ export class SupabaseTaskRepository implements TaskRepository {
     const { data, error } = await this.client
       .from("tasks")
       .select("*")
+      .eq("user_id", this.userId)
       .eq("id", id)
       .maybeSingle();
 
@@ -225,7 +230,7 @@ export class SupabaseTaskRepository implements TaskRepository {
   async createTask(input: CreateTaskInput): Promise<Task> {
     const { data, error } = await this.client
       .from("tasks")
-      .insert(createPayload(input))
+      .insert({ ...createPayload(input), user_id: this.userId })
       .select("*")
       .single();
 
@@ -253,6 +258,7 @@ export class SupabaseTaskRepository implements TaskRepository {
     const { data, error } = await this.client
       .from("tasks")
       .update(payload)
+      .eq("user_id", this.userId)
       .eq("id", id)
       .select("*")
       .maybeSingle();
@@ -274,6 +280,7 @@ export class SupabaseTaskRepository implements TaskRepository {
     const { data, error } = await this.client
       .from("tasks")
       .delete()
+      .eq("user_id", this.userId)
       .eq("id", id)
       .select("id");
 
@@ -291,7 +298,10 @@ export class SupabaseTaskRepository implements TaskRepository {
   async importTasks(tasks: readonly Task[]): Promise<Task[]> {
     if (tasks.length === 0) return [];
 
-    const payloads = tasks.map(createMigrationPayload);
+    const payloads = tasks.map((task) => ({
+      ...createMigrationPayload(task),
+      user_id: this.userId,
+    }));
     const migrationKeys = payloads.map((payload) => payload.migration_key!);
     const { error: importError } = await this.client
       .from("tasks")
@@ -307,6 +317,7 @@ export class SupabaseTaskRepository implements TaskRepository {
     const { data, error } = await this.client
       .from("tasks")
       .select("*")
+      .eq("user_id", this.userId)
       .in("migration_key", migrationKeys);
 
     if (error) {

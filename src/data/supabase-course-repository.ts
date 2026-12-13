@@ -105,6 +105,7 @@ function throwDataError(
   throw new Error(`Unable to ${action}: ${error.message}`, { cause: error });
 }
 
+/** Keep every request bound to the captured owner across shared-client auth changes. */
 export class SupabaseCourseRepository implements CourseRepository {
   private readonly client: TaskFlowSupabaseClient;
   private readonly onRealtimeError: (error: unknown) => void;
@@ -122,6 +123,7 @@ export class SupabaseCourseRepository implements CourseRepository {
     const { data, error } = await this.client
       .from("courses")
       .select("*")
+      .eq("user_id", this.userId)
       .order("dedupe_key", { ascending: true });
     if (error) throwDataError("load courses", error);
     return data.map(toCourse);
@@ -130,7 +132,7 @@ export class SupabaseCourseRepository implements CourseRepository {
   async createCourse(input: CreateCourseInput): Promise<Course> {
     const { data, error } = await this.client
       .from("courses")
-      .insert(createPayload(input))
+      .insert({ ...createPayload(input), user_id: this.userId })
       .select("*")
       .single();
     if (error) throwDataError("create the course", error);
@@ -141,6 +143,7 @@ export class SupabaseCourseRepository implements CourseRepository {
     const existing = await this.client
       .from("courses")
       .select("*")
+      .eq("user_id", this.userId)
       .eq("id", id)
       .maybeSingle();
     if (existing.error) throwDataError("load the course", existing.error);
@@ -159,6 +162,7 @@ export class SupabaseCourseRepository implements CourseRepository {
     const { data, error } = await this.client
       .from("courses")
       .update(payload)
+      .eq("user_id", this.userId)
       .eq("id", id)
       .select("*")
       .maybeSingle();
@@ -173,6 +177,7 @@ export class SupabaseCourseRepository implements CourseRepository {
     const { data, error } = await this.client
       .from("courses")
       .delete()
+      .eq("user_id", this.userId)
       .eq("id", id)
       .select("id");
     if (error) throwDataError("delete the course", error);
@@ -186,7 +191,10 @@ export class SupabaseCourseRepository implements CourseRepository {
     const uniqueSources = [...new Map(
       courses.map((course) => [getCourseDedupeKey(course), course]),
     ).values()];
-    const payloads = uniqueSources.map(createMigrationPayload);
+    const payloads = uniqueSources.map((course) => ({
+      ...createMigrationPayload(course),
+      user_id: this.userId,
+    }));
     const dedupeKeys = uniqueSources.map(getCourseDedupeKey);
     const sourceByKey = new Map(
       uniqueSources.map((course) => [getCourseDedupeKey(course), course]),
@@ -194,6 +202,7 @@ export class SupabaseCourseRepository implements CourseRepository {
     const { data: existing, error: existingError } = await this.client
       .from("courses")
       .select("*")
+      .eq("user_id", this.userId)
       .in("dedupe_key", dedupeKeys);
     if (existingError) throwDataError("check migrated courses", existingError);
     if (
@@ -219,6 +228,7 @@ export class SupabaseCourseRepository implements CourseRepository {
     const { data, error } = await this.client
       .from("courses")
       .select("*")
+      .eq("user_id", this.userId)
       .in("dedupe_key", dedupeKeys);
     if (error) throwDataError("verify migrated courses", error);
     if (
