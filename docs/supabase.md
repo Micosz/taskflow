@@ -36,7 +36,7 @@ For Vercel, add the same two public variables under **Project Settings → Envir
 - **Session restore:** Supabase persists and refreshes the browser session. TaskFlow verifies the restored user before selecting cloud storage.
 - **Sign out/user change:** the current task snapshot is cleared before the next repository loads, and the previous Realtime subscription is removed.
 
-To create a test account, use **Settings → Account → Sign in**, switch to **Create account**, and submit an email/password. If email confirmation is enabled, follow the emailed link before signing in. Existing Supabase dashboard users can sign in directly.
+To create a test account, use **Settings → Account → Sign in**, switch to **Create account**, and submit an email/password. If email confirmation is enabled, follow the emailed link, then return to TaskFlow and sign in with your password. TaskFlow ignores sessions supplied in redirect URLs. Existing Supabase dashboard users can sign in directly.
 
 ## Local-to-cloud migration
 
@@ -76,7 +76,7 @@ supabase link --project-ref YOUR_PROJECT_REF
 supabase db push
 ```
 
-The generated-style TypeScript database contract is in `src/lib/supabase/database.types.ts`. Regenerate it after future schema changes. Normal task and course creation omit `user_id` and let PostgreSQL default it from `auth.uid()`; migration ownership also remains protected by each INSERT `WITH CHECK` policy.
+The generated-style TypeScript database contract is in `src/lib/supabase/database.types.ts`. Regenerate it after future schema changes. Task and course creation/import explicitly supplies the repository's captured `user_id`; every read, update, delete and import-verification query also filters by that owner. If the shared browser session changes accounts while work is pending, RLS rejects writes for the old owner and queries cannot retarget the new account. The database's owner RLS policies remain authoritative.
 
 Todo has a separate owner-scoped table and private `taskflow:todos:<user-id>` Broadcast topic. Todo creation/import explicitly supplies the captured user ID, so stale requests fail RLS after an account switch. Guest Todo imports use their own explicit action and verify cloud content before removing unchanged local entries.
 

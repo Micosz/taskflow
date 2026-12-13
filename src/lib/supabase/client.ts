@@ -62,7 +62,9 @@ export function createSupabaseBrowserClient(): TaskFlowSupabaseClient {
     {
       auth: {
         autoRefreshToken: true,
-        detectSessionInUrl: true,
+        // Email confirmation is followed by explicit password sign-in.
+        // A link must never replace the current browser session.
+        detectSessionInUrl: false,
         persistSession: true,
       },
     },
