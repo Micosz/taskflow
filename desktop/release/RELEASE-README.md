@@ -64,6 +64,22 @@ use the website if your machine's policy disallows unsigned programs.
 Uninstall: run `Uninstall.cmd` from the extracted release to remove startup, choose
 Quit from the TaskFlow tray icon, then delete `%LOCALAPPDATA%\TaskFlowWidget`. Cloud data remains.
 
+## macOS (Übersicht)
+
+1. Install **Übersicht** (free): https://tracesof.net/uebersicht/ or `brew install --cask ubersicht`, and open it once.
+2. Extract `TaskFlow-Widgets-<version>-macOS.zip` and double-click `Install.command`.
+   If macOS says it is from an unidentified developer, right-click it → **Open** → **Open**.
+3. Three widgets appear on the desktop: Tasks, Calendar and Todo. Click **เข้าสู่ระบบ / Sign in**
+   on one; a macOS dialog asks for your TaskFlow email and password.
+
+- Uses the Python 3 that comes with macOS; no Node.js, sudo or admin key. Everything is per user under
+  `~/Library/Application Support/TaskFlowWidget`. The companion starts at login (LaunchAgent).
+- Deadline reminders use macOS notifications; allow them if macOS asks.
+- Move widgets: edit the `top`/`left` line near the top of `tasks.jsx`, `calendar.jsx` or `todo.jsx` in
+  Übersicht → **Open Widgets Folder** → `taskflow.widget`. Reinstalling resets them.
+- To remove: double-click `Uninstall.command`. Sign-in and cache stay unless you run
+  `python3 macos/install.py --uninstall --purge`. Cloud tasks are never deleted.
+
 ## Preferences and restoring a new computer
 
 Portable widgets: Settings → Export settings saves language, size and window position.
