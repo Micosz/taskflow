@@ -9,7 +9,7 @@ const { useState } = React;
 
 export const command = ctlCommand("state");
 export const refreshFrequency = 30000; // Matches the companion's sync interval.
-export const className = `top: 40px; left: 40px;`;
+export const className = `top: 40px; left: 390px;`;
 export const initialState = { result: null };
 export const updateState = (event, previous) => {
   if (event.type === "UB/COMMAND_RAN") return { result: parse(event.output) };
