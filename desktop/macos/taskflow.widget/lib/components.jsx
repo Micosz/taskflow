@@ -64,6 +64,7 @@ export function Frame({ title, result, lang, toggleLang, width, children, extraT
         <div className="tools">
           {extraTools}
           {state && state.signedIn && <button aria-label={t.refresh} title={t.refresh} onClick={() => act("refresh")}>↻</button>}
+          {state && state.webUrl && <button aria-label={t.web} title={t.web} onClick={() => act("open-web")}>↗</button>}
           <button aria-label={t.lang} onClick={toggleLang}>{t.lang}</button>
         </div>
       </header>
