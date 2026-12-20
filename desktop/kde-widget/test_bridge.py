@@ -7,10 +7,12 @@ import tempfile
 import threading
 import time
 import unittest
+from unittest import mock
 import urllib.error
 import urllib.request
 from http.server import ThreadingHTTPServer
 
+import bridge
 from bridge import CloudError, Workspace, due_at, make_handler
 from install import read_env, systemd_quote
 
@@ -161,6 +163,17 @@ class BridgeTests(unittest.TestCase):
         self.workspace.tasks = [TASK]
         self.workspace.reminders(dt.datetime(2026, 10, 13, 14, 30), lambda *a: sent.append(a))
         self.assertEqual(sent, [])
+
+    def test_macos_notification_passes_text_as_argv_not_script(self):
+        title = 'Lab "1"\\ end tell & do shell script "x"'
+        with mock.patch.object(bridge.sys, "platform", "darwin"), \
+                mock.patch.object(bridge.subprocess, "run") as run:
+            run.return_value.returncode = 0
+            self.assertTrue(bridge.send_notification("TaskFlow", "&lt;b&gt;" + title))
+        command = run.call_args.args[0]
+        self.assertEqual(command[0], "osascript")
+        self.assertEqual(command[-2:], ["TaskFlow", "<b>" + title])
+        self.assertFalse(any(title in part for part in command[:-1]))
 
     def test_http_requires_secret_and_rejects_browser_origin_and_rebinding(self):
         server = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(self.workspace, "secret", 0))
