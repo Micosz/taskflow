@@ -50,7 +50,7 @@ The widgets have no title bar or close button, no taskbar button, and never stay
 other apps cover them like part of the desktop. Drag a widget by its title to move it and
 by the ◢ corner to resize it. To hide, show or quit, use the TaskFlow icon in the taskbar's
 notification area (bottom right, possibly under the ˄ arrow): left-click hides/shows all
-three, right-click opens a menu with Open web, Settings and Quit. Launching TaskFlowWidget.exe
+three, right-click opens a menu with Open web, Dark/Light theme, Settings and Quit. The ☾ / ☀ button in each widget also switches between light and dark. Launching TaskFlowWidget.exe
 while it is already running only points you to that icon. If the tray icon cannot be created,
 the widgets fall back to normal windows whose close button quits. Before installing a newer
 version, choose Quit from the tray menu. Windows uses an opaque background;

@@ -20,23 +20,25 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "kde-widget"))
 from bridge import Workspace, CloudError, save_private
 
 WEB_URL = "https://taskflow-ruddy-one.vercel.app/"
-SETTINGS_KEYS = {"task_geometry", "calendar_geometry", "todo_geometry", "language"}
+SETTINGS_KEYS = {"task_geometry", "calendar_geometry", "todo_geometry", "language", "theme"}
 
-# The web app's notebook palette (src/app/notebook.css): cream paper, ink, olive, a red margin rule.
-PAPER = "#fdfaf4"
-FIELD = "#fffdf8"
-INK = "#232d2d"
-QUIET = "#56615c"
-FAINT = "#a59d8e"
-RULE = "#e6dfd2"
-EDGE = "#c7bca9"
-OLIVE = "#526641"
-OLIVE_DARK = "#43553a"
-OLIVE_INK = "#fdfcf7"
-WASH = "#e7ebdc"
-MARGIN = "#e88b77"
-WARM_INK = "#843d28"
-WARM_WASH = "#fae3cf"
+# The web app's notebook palettes (src/app/notebook.css): paper, ink, olive and a red margin rule,
+# in its light theme and its dark theme. apply_theme() swaps these module-level colours.
+THEMES = {
+    "light": dict(PAPER="#fdfaf4", FIELD="#fffdf8", INK="#232d2d", QUIET="#56615c", FAINT="#a59d8e",
+                  RULE="#e6dfd2", EDGE="#c7bca9", OLIVE="#526641", OLIVE_DARK="#43553a", OLIVE_INK="#fdfcf7",
+                  WASH="#e7ebdc", MARGIN="#e88b77", WARM_INK="#843d28", WARM_WASH="#fae3cf"),
+    "dark": dict(PAPER="#121613", FIELD="#1a201b", INK="#f1efe7", QUIET="#b8bfb3", FAINT="#7a8276",
+                 RULE="#262d25", EDGE="#3d4739", OLIVE="#b7c6a9", OLIVE_DARK="#a3b394", OLIVE_INK="#152112",
+                 WASH="#253024", MARGIN="#965e53", WARM_INK="#f6c4a9", WARM_WASH="#422e22"),
+}
+
+
+def apply_theme(name):
+    globals().update(THEMES.get(name, THEMES["light"]))
+
+
+apply_theme("light")
 SANS = "Leelawadee UI" if sys.platform == "win32" else "Noto Sans Thai"
 SERIF = "Georgia"
 
@@ -115,9 +117,7 @@ class Widgets:
         # Without a tray icon there would be no way to quit, so keep native title bars then.
         self.frameless = self.tray is not None
         self.root.withdraw()
-        self.make_window("TaskFlow", ("งานที่ต้องทำ", "To do"), "task_geometry", "360x520+60+80")
-        self.make_window("TaskFlow Calendar", ("ปฏิทิน", "Calendar"), "calendar_geometry", "360x580+450+80")
-        self.make_window("TaskFlow Todo", ("Todo", "Todo"), "todo_geometry", "360x460+840+80")
+        self.build_windows()
         self.root.bind_all("<MouseWheel>", self.on_wheel)
         self.root.bind_all("<Button-4>", lambda e: self.on_wheel(e, -1))
         self.root.bind_all("<Button-5>", lambda e: self.on_wheel(e, 1))
@@ -144,9 +144,9 @@ class Widgets:
             spec.append("overstrike")
         return tuple(spec)
 
-    def label(self, parent, text, fg=INK, size=10, weight="normal", **kw):
+    def label(self, parent, text, fg=None, size=10, weight="normal", **kw):
         family, slant = kw.pop("family", None), kw.pop("slant", "roman")
-        return tk.Label(parent, text=text, bg=kw.pop("bg", parent["bg"]), fg=fg,
+        return tk.Label(parent, text=text, bg=kw.pop("bg", parent["bg"]), fg=fg or INK,
                         font=self.font(size, weight, family, slant, kw.pop("overstrike", False)), **kw)
 
     def text(self, widget, th, en):
@@ -242,6 +242,7 @@ class Widgets:
         return [
             (self.tr("แสดง widget", "Show widgets") if self.hidden else self.tr("ซ่อน widget", "Hide widgets"), run(self.toggle_visible)),
             (self.tr("เปิดเว็บ TaskFlow", "Open TaskFlow web"), run(lambda: webbrowser.open(WEB_URL))),
+            (self.tr("ธีมสว่าง", "Light theme") if self.dark else self.tr("ธีมมืด", "Dark theme"), run(self.toggle_theme)),
             (self.tr("ตั้งค่า", "Settings"), run(self.preferences)),
             None,
             (self.tr("ออกจาก TaskFlow", "Quit TaskFlow"), run(self.close)),
@@ -318,6 +319,7 @@ class Widgets:
         caption = self.text(self.label(words, "", fg=QUIET, size=9), *subtitle)
         caption.pack(anchor="w")
         self.text(self.button(header, "", self.toggle_language, kind="quiet", size=9), "EN", "TH").pack(side="right", anchor="n")
+        self.button(header, "☀" if self.dark else "☾", self.toggle_theme, kind="quiet", size=10, pady=2).pack(side="right", anchor="n")
         self.button(header, "↻", lambda: self.submit(self.sync_all), kind="quiet", size=11, pady=1).pack(side="right", anchor="n", padx=(0, 2))
         self.rule(win, padx=18, pady=(12, 10))
 
@@ -343,6 +345,29 @@ class Widgets:
         if self.tray:
             self.tray.stop()
         self.root.destroy()
+
+    @property
+    def dark(self):
+        return self.settings.get("theme") == "dark"
+
+    def build_windows(self):
+        apply_theme(self.settings.get("theme", "light"))
+        self.make_window("TaskFlow", ("งานที่ต้องทำ", "To do"), "task_geometry", "360x520+60+80")
+        self.make_window("TaskFlow Calendar", ("ปฏิทิน", "Calendar"), "calendar_geometry", "360x580+450+80")
+        self.make_window("TaskFlow Todo", ("Todo", "Todo"), "todo_geometry", "360x460+840+80")
+        if self.hidden:
+            for win in self.windows:
+                win.withdraw()
+
+    def toggle_theme(self):
+        # Colours are baked into every widget, so rebuild the three windows in place.
+        self.settings["theme"] = "light" if self.dark else "dark"
+        save_private(self.folder / "preferences.json", self.settings)
+        for win in self.windows:
+            win.destroy()
+        self.windows, self.frames, self.texts = [], [], []
+        self.build_windows()
+        self.render()
 
     def toggle_language(self):
         self.settings["language"] = "en" if self.thai else "th"
