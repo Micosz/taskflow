@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""TaskFlow's loopback-only KDE companion. Python standard library only."""
+"""TaskFlow's loopback-only desktop companion (KDE and macOS). Python standard library only."""
 import argparse
 import datetime as dt
 import hmac
@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import threading
 import time
 import urllib.error
@@ -279,9 +280,16 @@ class Workspace:
 
 
 def send_notification(title, body):
+    if sys.platform == "darwin":
+        # Text goes in as argv, never spliced into the AppleScript source.
+        command = ["osascript", "-e", "on run argv", "-e",
+                   "display notification (item 2 of argv) with title (item 1 of argv)",
+                   "-e", "end run", title, html.unescape(body)]
+    else:
+        command = ["notify-send", "--app-name=TaskFlow", "--icon=view-task",
+                   "--", title, body]
     try:
-        return subprocess.run(["notify-send", "--app-name=TaskFlow", "--icon=view-task",
-                               "--", title, body], timeout=5, check=False,
+        return subprocess.run(command, timeout=5, check=False,
                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
     except (OSError, subprocess.TimeoutExpired):
         return False
@@ -384,7 +392,9 @@ def poll(workspace, stop):
 
 def main():
     parser = argparse.ArgumentParser()
-    default = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "taskflow-widget"
+    mac = Path.home() / "Library/Application Support/TaskFlowWidget"
+    default = mac if sys.platform == "darwin" else (
+        Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "taskflow-widget")
     parser.add_argument("--config", type=Path, default=default / "config.json")
     args = parser.parse_args()
     config = json.loads(args.config.read_text(encoding="utf-8"))
@@ -392,7 +402,8 @@ def main():
     if url.scheme != "https" or not url.netloc or url.username or url.password or url.query or url.fragment:
         parser.error("Supabase URL must be an HTTPS origin")
     config["url"] = config["url"].rstrip("/")
-    state_dir = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "taskflow-widget"
+    state_dir = mac / "state" if sys.platform == "darwin" else (
+        Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "taskflow-widget")
     workspace = Workspace(config, state_dir)
     port = config.get("port", 38471)
     server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(workspace, config["token"], port))
