@@ -86,6 +86,12 @@ class Widgets:
         self.month = self.selected.replace(day=1)
         self.windows = []
         self.frames = []
+        self.commands = queue.Queue()  # Work handed over from the tray thread; only Tk's thread touches widgets.
+        self.hidden = False
+        self.tray = self.start_tray()
+        # Windows: frameless desktop widgets with no close button; quit from the tray icon instead.
+        # Without a tray icon there would be no way to quit, so keep native title bars then.
+        self.frameless = self.tray is not None
         self.root.withdraw()
         self.make_window("TaskFlow", "task_geometry", "380x520+60+80")
         self.make_window("TaskFlow Calendar", "calendar_geometry", "380x560+470+80")
@@ -108,21 +114,80 @@ class Widgets:
         return tk.Label(parent, text=text, bg=self.bg, fg=kw.pop("fg", self.fg),
                         font=("Segoe UI", 10), **kw)
 
+    def start_tray(self):
+        if sys.platform != "win32":
+            return None
+        try:
+            from tray_windows import TrayIcon
+        except Exception:
+            return None
+        tray = TrayIcon("TaskFlow", self.tray_items, lambda: self.commands.put(self.toggle_visible))
+        return tray if tray.start() else None
+
+    def tray_items(self):
+        # Called on the tray thread: read state only, and queue every action for Tk's thread.
+        run = lambda action: (lambda: self.commands.put(action))
+        return [
+            (self.tr("แสดง widget", "Show widgets") if self.hidden else self.tr("ซ่อน widget", "Hide widgets"), run(self.toggle_visible)),
+            (self.tr("เปิดเว็บ TaskFlow", "Open TaskFlow web"), run(lambda: webbrowser.open(WEB_URL))),
+            (self.tr("ตั้งค่า", "Settings"), run(self.preferences)),
+            None,
+            (self.tr("ออกจาก TaskFlow", "Quit TaskFlow"), run(self.close)),
+        ]
+
+    def toggle_visible(self):
+        self.hidden = not self.hidden
+        for win in self.windows:
+            if self.hidden:
+                win.withdraw()
+            else:
+                win.deiconify()
+                win.lift()
+
+    def make_draggable(self, win, *handles):
+        def press(event):
+            win._drag_offset = (event.x_root - win.winfo_x(), event.y_root - win.winfo_y())
+        def drag(event):
+            dx, dy = win._drag_offset
+            win.geometry(f"+{event.x_root - dx}+{event.y_root - dy}")
+        for handle in handles:
+            handle.configure(cursor="fleur")
+            handle.bind("<ButtonPress-1>", press)
+            handle.bind("<B1-Motion>", drag)
+
+    def resize_grip(self, win, parent):
+        grip = tk.Label(parent, text="◢", bg=self.bg, fg="#4d5c46", cursor="size_nw_se", font=("Segoe UI", 9))
+        def press(event):
+            win._resize_start = (event.x_root, event.y_root, win.winfo_width(), win.winfo_height())
+        def drag(event):
+            x, y, width, height = win._resize_start
+            min_width, min_height = win.minsize()
+            win.geometry(f"{max(min_width, width + event.x_root - x)}x{max(min_height, height + event.y_root - y)}")
+        grip.bind("<ButtonPress-1>", press)
+        grip.bind("<B1-Motion>", drag)
+        return grip
+
     def make_window(self, title, setting, default):
         win = tk.Toplevel(self.root)
         win.title(title)
         win.configure(bg=self.bg)
         win.minsize(330, 440)
+        if self.frameless:
+            # No title bar, no taskbar button and not always-on-top: other apps cover it like a desktop widget.
+            win.overrideredirect(True)
+            win.configure(highlightthickness=1, highlightbackground="#2c3828", highlightcolor="#2c3828")
         try:
             win.geometry(self.settings.get(setting, default))
         except tk.TclError:
             win.geometry(default)
-        # Native title bars retain move/resize/minimize and never force always-on-top over games.
-        win.protocol("WM_DELETE_WINDOW", self.close)
+        # Framed fallback: native title bars retain move/resize/minimize and never force always-on-top over games.
+        # Frameless: ignore Alt+F4 so the widgets close only from the tray menu.
+        win.protocol("WM_DELETE_WINDOW", (lambda: None) if self.frameless else self.close)
         win.bind("<Configure>", lambda event: self.save_geometry(win, setting) if event.widget == win else None)
         header = tk.Frame(win, bg=self.bg)
         header.pack(fill="x", padx=16, pady=(14, 8))
-        self.label(header, title).pack(side="left")
+        title_label = self.label(header, title)
+        title_label.pack(side="left")
         self.button(header, "TH / EN", self.toggle_language).pack(side="right")
         self.button(header, "↻", lambda: self.submit(self.sync_all)).pack(side="right", padx=4)
         frame = tk.Frame(win, bg=self.bg)
@@ -130,6 +195,9 @@ class Widgets:
         footer = tk.Frame(win, bg=self.bg)
         footer.pack(fill="x", padx=16, pady=10)
         self.button(footer, "Web ↗", lambda: webbrowser.open(WEB_URL)).pack(side="left")
+        if self.frameless:
+            self.make_draggable(win, header, title_label)
+            self.resize_grip(win, footer).pack(side="right", anchor="se", padx=(6, 0))
         self.button(footer, "Settings", self.preferences).pack(side="right")
         self.windows.append(win)
         self.frames.append(frame)
@@ -139,6 +207,8 @@ class Widgets:
 
     def close(self):
         save_private(self.folder / "preferences.json", self.settings)
+        if self.tray:
+            self.tray.stop()
         self.root.destroy()
 
     def toggle_language(self):
@@ -195,6 +265,14 @@ class Widgets:
         self.jobs.put(action)
 
     def drain(self):
+        while True:
+            try:
+                command = self.commands.get_nowait()
+            except queue.Empty:
+                break
+            command()
+            if command == self.close:
+                return  # Tk is gone; schedule nothing more.
         try:
             self.error = self.results.get_nowait()
             self.busy = False
@@ -358,6 +436,16 @@ def main():
     if args.uninstall:
         uninstall_windows()
         return
+    instance = None
+    if sys.platform == "win32" and not args.smoke_test:
+        # Closing no longer quits, so a second launch from Start/startup must not open a duplicate set.
+        import ctypes
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.CreateMutexW.restype = ctypes.c_void_p
+        instance = kernel32.CreateMutexW(None, False, "Local\\TaskFlowWidget")
+        if ctypes.get_last_error() == 183:  # ERROR_ALREADY_EXISTS
+            messagebox.showinfo("TaskFlow", "TaskFlow กำลังทำงานอยู่แล้ว ดูไอคอนที่ถาดขวาล่างของ taskbar\nTaskFlow is already running; look for its icon in the taskbar tray.")
+            return
     temporary = tempfile.TemporaryDirectory() if args.smoke_test else None
     folder = Path(temporary.name) if temporary else data_dir()
     folder.mkdir(parents=True, exist_ok=True)

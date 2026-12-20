@@ -40,12 +40,20 @@ Double-click `Install.cmd`. It installs only for your account under
 admin privileges, or separate service is required. To try without installing,
 run `TaskFlowWidget.exe` directly.
 
-Sign in with your existing TaskFlow email/password. Three movable/resizable windows
+Sign in with your existing TaskFlow email/password. Three desktop widgets
 show unfinished tasks, a calendar, and undated Todo. Add Todo reminders, complete
 them, and show completed reminders to reopen them. Completion syncs to your account; the app
 refreshes every 30 seconds and keeps the last successful tasks offline. Use Web to
-add/edit tasks or edit/delete undated Todo. Closing any window quits all three; launch
-TaskFlowWidget.exe again to reopen. Windows uses an opaque background in v1.1.0;
+add/edit tasks or edit/delete undated Todo.
+
+The widgets have no title bar or close button, no taskbar button, and never stay on top:
+other apps cover them like part of the desktop. Drag a widget by its title to move it and
+by the ◢ corner to resize it. To hide, show or quit, use the TaskFlow icon in the taskbar's
+notification area (bottom right, possibly under the ˄ arrow): left-click hides/shows all
+three, right-click opens a menu with Open web, Settings and Quit. Launching TaskFlowWidget.exe
+while it is already running only points you to that icon. If the tray icon cannot be created,
+the widgets fall back to normal windows whose close button quits. Before installing a newer
+version, choose Quit from the tray menu. Windows uses an opaque background;
 KDE's wallpaper blur is specific to Plasma. There are no native deadline notifications
 on Windows in this release. MFA/CAPTCHA sign-in is not supported by either desktop client.
 
@@ -53,8 +61,8 @@ The executable is unsigned. Verify SHA256SUMS against the release files; if Wind
 blocks it, don't bypass security warnings blindly. Build from the supplied source or
 use the website if your machine's policy disallows unsigned programs.
 
-Uninstall: run `Uninstall.cmd` from the extracted release to remove startup, close
-TaskFlow windows, then delete `%LOCALAPPDATA%\TaskFlowWidget`. Cloud data remains.
+Uninstall: run `Uninstall.cmd` from the extracted release to remove startup, choose
+Quit from the TaskFlow tray icon, then delete `%LOCALAPPDATA%\TaskFlowWidget`. Cloud data remains.
 
 ## Preferences and restoring a new computer
 

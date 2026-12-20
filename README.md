@@ -55,7 +55,7 @@ Project configuration, environment files and dependency manifests stay at the ro
 
 Desktop v1.1.0 supports Windows 10/11 x64 and Linux with Python 3.10+.
 Plasma 6 uses native widgets with frosted backgrounds and deadline reminders;
-GNOME/other desktops and Windows use opaque, movable portable windows.
+GNOME/other desktops use opaque, movable portable windows; Windows uses frameless desktop widgets with a tray icon.
 The download includes three widgets/windows: scheduled tasks, calendar, and undated
 Todo with add, complete and reopen actions synced to the web. KDE widgets reconnect
 automatically if the companion is still starting at login.
