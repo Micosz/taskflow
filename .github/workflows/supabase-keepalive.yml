@@ -1,0 +1,29 @@
+name: Keep Supabase awake
+# Supabase's free plan pauses a project after about a week without requests, which breaks
+# sign-in on the web and the desktop widgets during quiet weeks such as semester breaks.
+# One tiny database read every few days counts as activity. It uses only the public
+# publishable key already shipped with the app; row-level security returns no rows.
+on:
+  schedule:
+    - cron: '17 3 */3 * *'  # 03:17 UTC every third day of the month
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: desktop/release/public-settings.json
+          sparse-checkout-cone-mode: false
+      - name: Read one row from the tasks table
+        run: |
+          url=$(jq -r .url desktop/release/public-settings.json)
+          key=$(jq -r .key desktop/release/public-settings.json)
+          status=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 \
+            -H "apikey: $key" "$url/rest/v1/tasks?select=id&limit=1")
+          echo "Supabase answered HTTP $status"
+          # A failure here usually means the project is already paused: restore it in the dashboard.
+          test "$status" = 200
