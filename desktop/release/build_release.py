@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a clean Linux bundle from tracked sources and public config only."""
+"""Build clean Linux and macOS bundles from tracked sources and public config only."""
 import argparse
 import base64
 import hashlib
@@ -71,6 +71,26 @@ def build(output):
     return archive
 
 
+def build_macos(output):
+    folder = output / f"TaskFlow-Widgets-{VERSION}-macOS"
+    if folder.exists():
+        shutil.rmtree(folder)
+    macos = folder / "macos"
+    tracked = subprocess.check_output(["git", "ls-files", "desktop/macos"], cwd=ROOT, text=True).splitlines()
+    for filename in tracked:
+        relative = Path(filename).relative_to("desktop/macos")
+        if relative.name.startswith("test_") or relative.name == "README.md":
+            continue
+        target = (folder if relative.suffix == ".command" else macos) / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(ROOT / filename, target)
+    shutil.copy2(ROOT / "desktop/kde-widget/bridge.py", macos / "bridge.py")
+    shutil.copy2(ROOT / "desktop/release/RELEASE-README.md", folder / "README.md")
+    (macos / "public-config.json").write_text(json.dumps(public_config(), indent=2))
+    archive = shutil.make_archive(str(output / folder.name), "zip", output, folder.name)
+    return Path(archive)
+
+
 def windows_version_file(path):
     version_tuple = tuple(int(part) for part in VERSION.split(".")) + (0,)
     text = f"""VSVersionInfo(
@@ -88,6 +108,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", type=Path)
     parser.add_argument("--windows-version-file", type=Path)
+    parser.add_argument("--macos", action="store_true", help="Build the macOS zip instead of Linux")
     args = parser.parse_args()
     if args.windows_version_file:
         windows_version_file(args.windows_version_file)
@@ -95,6 +116,11 @@ if __name__ == "__main__":
     if not args.output:
         parser.error("--output is required for Linux bundles")
     args.output.mkdir(parents=True, exist_ok=True)
+    if args.macos:
+        archive = build_macos(args.output)
+        (args.output / "SHA256SUMS-macOS.txt").write_text(hashlib.sha256(archive.read_bytes()).hexdigest() + "  " + archive.name + "\n")
+        print(archive)
+        raise SystemExit(0)
     archive = build(args.output)
     (args.output / "SHA256SUMS-Linux.txt").write_text(hashlib.sha256(archive.read_bytes()).hexdigest() + "  " + archive.name + "\n")
     print(archive)

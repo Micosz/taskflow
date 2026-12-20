@@ -66,3 +66,24 @@ jobs:
         run: python -m unittest discover -s desktop/release -p 'test_*.py' -v
       - name: Smoke test portable windows
         run: xvfb-run -a python desktop/release/portable.py --smoke-test
+  macos:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify release version
+        run: python -c "import json,os; assert 'v'+json.load(open('package.json'))['version']==os.environ['RELEASE_VERSION']"
+      - name: Test macOS helpers
+        run: python -m unittest discover -s desktop/macos -p 'test_taskflow_ctl.py' -v
+      - name: Build macOS zip
+        run: python desktop/release/build_release.py --macos --output dist
+      - name: Upload macOS files to draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${RELEASE_VERSION#v}"
+          gh release upload "$RELEASE_VERSION" "dist/TaskFlow-Widgets-$version-macOS.zip" dist/SHA256SUMS-macOS.txt --clobber
