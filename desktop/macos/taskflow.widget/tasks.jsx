@@ -1,7 +1,7 @@
 import { React, css } from "uebersicht";
 import { command as ctlCommand, parse, ctl } from "./lib/ctl.js";
 import { Frame, Check, T, useLang, useNow } from "./lib/components.jsx";
-import { chip, quiet } from "./lib/theme.js";
+import { chip, quiet, tick, SERIF } from "./lib/theme.js";
 import { courseInk, courseTabLabel } from "./lib/course-ink.js";
 import { dateKey, addDays, dueAt, shortDate, time24, countdown } from "./lib/format.js";
 
@@ -9,7 +9,7 @@ const { useState } = React;
 
 export const command = ctlCommand("state");
 export const refreshFrequency = 30000; // Matches the companion's sync interval.
-export const className = `top: 40px; left: 390px;`;
+export const className = `top: 40px; left: 400px;`;
 export const initialState = { result: null };
 export const updateState = (event, previous) => {
   if (event.type === "UB/COMMAND_RAN") return { result: parse(event.output) };
@@ -19,10 +19,11 @@ export const updateState = (event, previous) => {
 
 const L = {
   th: { title: "งานที่ต้องส่ง", all: "ทั้งหมด", today: "วันนี้", week: "7 วัน", overdue: "เลยกำหนด",
-    empty: "ไม่มีงานในมุมนี้ พักได้เลย", done: "ทำเสร็จ", dueToday: (n) => `วันนี้ ${n} งาน` },
+    empty: "ไม่มีงานในมุมนี้ พักได้เลย", done: "ทำเสร็จ", next: "ถัดไป", dueToday: (n) => `วันนี้ ${n} งาน` },
   en: { title: "Due work", all: "All", today: "Today", week: "7 days", overdue: "Overdue",
-    empty: "Nothing here. Enjoy the break.", done: "Mark done", dueToday: (n) => `${n} due today` },
+    empty: "Nothing here, enjoy the break", done: "Mark done", next: "Next up", dueToday: (n) => `${n} due today` },
 };
+const MAX_ROWS = 5;
 
 const views = {
   all: () => true,
@@ -31,19 +32,27 @@ const views = {
   overdue: (t, today, now) => dueAt(t).getTime() < now,
 };
 
+// Each task takes two ruled lines: title, then course, date and countdown.
+// The first one takes three, with the countdown set large: it is the deadline that matters now.
 const list = css`
-  list-style: none; margin: 4px 0 0; padding: 0; max-height: 360px; overflow-y: auto;
-  li { display: flex; gap: 10px; align-items: flex-start; padding: 7px 0; min-height: 28px; }
+  list-style: none; margin: 0; padding: 0;
+  li { position: relative; display: grid; grid-template-columns: 16px 1fr; column-gap: 12px; }
+  li > button { margin-top: 8px; }
+  li .tk { top: 9px; }
+  .title { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .meta { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--QUIET); white-space: nowrap; }
+  .meta .when { font-variant-numeric: tabular-nums; }
+  .count { margin-left: auto; font-variant-numeric: tabular-nums; font-weight: 500; color: var(--INK); }
+  .soon { color: var(--WARM_INK); }
+  li.lead > button { margin-top: 40px; }
+  li.lead .tk { top: 41px; height: 46px; }
+  li.lead .title { font-size: 16px; }
+  li.lead .big { font-family: ${SERIF}; font-size: 26px; font-weight: 500; letter-spacing: -.01em;
+    font-variant-numeric: tabular-nums; }
   @media (prefers-reduced-motion: no-preference) {
-    li { transition: opacity .35s, transform .35s; }
-    li.leaving { opacity: 0; transform: translateX(12px); }
+    li { transition: opacity .3s ease-out, transform .3s ease-out; }
+    li.leaving { opacity: 0; transform: translateX(8px); }
   }
-  .title { font-size: 14px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
-  .meta { display: flex; gap: 8px; align-items: center; margin-top: 2px; font-size: 12px; color: var(--QUIET); }
-  .course { display: inline-flex; align-items: center; gap: 5px; }
-  .course i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
-  .count { margin-left: auto; font-variant-numeric: tabular-nums; font-weight: 600; color: var(--INK); white-space: nowrap; }
-  .count.soon { color: var(--WARM_INK); }
 `;
 
 function Tasks({ result, dispatch }) {
@@ -62,45 +71,57 @@ function Tasks({ result, dispatch }) {
     else { setLeaving((s) => ({ ...s, [id]: false })); setError(T[lang].failed); setTimeout(() => setError(""), 4000); }
   };
 
-  const tools = result && result.state && result.state.signedIn ? (
-    <span className={quiet} style={{ alignSelf: "center", marginRight: 4 }}>
-      {l.dueToday(result.state.tasks.filter((t) => !t.completed && t.due_date === today).length)}
-    </span>
+  const meta = result && result.state && result.state.signedIn ? (
+    <span className="meta">{l.dueToday(result.state.tasks.filter((t) => !t.completed && t.due_date === today).length)}</span>
   ) : null;
 
   return (
-    <Frame title={l.title} result={result} lang={lang} toggleLang={toggleLang} onResult={(r) => dispatch({ type: "RESULT", result: r })} width={340} extraTools={tools}>
-      {(state) => {
+    <Frame title={l.title} meta={meta} result={result} lang={lang} toggleLang={toggleLang}
+      onResult={(r) => dispatch({ type: "RESULT", result: r })} width={380}>
+      {(state, act) => {
         const tasks = state.tasks.filter((t) => !t.completed && views[view](t, today, now))
           .sort((a, b) => dueAt(a) - dueAt(b));
         return (
           <div>
-            <div role="group" style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
+            <div role="group" style={{ display: "flex", gap: 16 }}>
               {Object.keys(views).map((v) => (
                 <button key={v} className={chip} aria-pressed={view === v} onClick={() => setView(v)}>{l[v]}</button>
               ))}
             </div>
-            {error && <p role="alert" className={quiet} style={{ color: "var(--WARM_INK)" }}>{error}</p>}
-            {tasks.length === 0 ? <p className={quiet} style={{ padding: "10px 0" }}>{l.empty}</p> : (
+            {error && <p role="alert" className={`${quiet} warn`}>{error}</p>}
+            {tasks.length === 0 ? <p className={quiet}>{l.empty}</p> : (
               <ul className={list}>
-                {tasks.map((task) => {
+                {tasks.slice(0, MAX_ROWS).map((task, i) => {
                   const left = dueAt(task).getTime() - now;
+                  const soon = left < 86400000 ? " soon" : "";
+                  const ink = courseInk(task.category);
+                  const lead = i === 0;
                   return (
-                    <li key={task.id} className={leaving[task.id] ? "leaving" : ""}>
+                    <li key={task.id} className={`${lead ? "lead" : ""}${leaving[task.id] ? " leaving" : ""}`}>
                       <Check checked={!!leaving[task.id]} disabled={!state.online || leaving[task.id]}
                         label={`${l.done}: ${task.title}`} onClick={() => complete(task.id)} />
-                      <div style={{ flex: 1, minWidth: 0 }}>
+                      <i className={`${tick} tk`} style={{ background: ink }} />
+                      <div style={{ minWidth: 0 }}>
+                        {lead && (
+                          <div className="meta"><span>{l.next}</span><span>{courseTabLabel(task.category)}</span>
+                            <span className="when" style={{ marginLeft: "auto" }}>{shortDate(task.due_date, lang)} {time24(task)}</span></div>
+                        )}
                         <div className="title">{task.title}</div>
-                        <div className="meta">
-                          <span className="course"><i style={{ background: courseInk(task.category) }} />{courseTabLabel(task.category)}</span>
-                          <span>{shortDate(task.due_date, lang)} {time24(task)}</span>
-                          <span className={`count${left < 86400000 ? " soon" : ""}`}>{countdown(left, lang)}</span>
-                        </div>
+                        {lead ? <div className={`big${soon}`}>{countdown(left, lang)}</div> : (
+                          <div className="meta">
+                            <span>{courseTabLabel(task.category)}</span>
+                            <span className="when">{shortDate(task.due_date, lang)} {time24(task)}</span>
+                            <span className={`count${soon}`}>{countdown(left, lang)}</span>
+                          </div>
+                        )}
                       </div>
                     </li>
                   );
                 })}
               </ul>
+            )}
+            {tasks.length > MAX_ROWS && (
+              <button className="more" onClick={() => act("open-web")}>{T[lang].more(tasks.length - MAX_ROWS)}</button>
             )}
           </div>
         );
