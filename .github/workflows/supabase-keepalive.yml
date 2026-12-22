@@ -2,7 +2,8 @@ name: Keep Supabase awake
 # Supabase's free plan pauses a project after about a week without requests, which breaks
 # sign-in on the web and the desktop widgets during quiet weeks such as semester breaks.
 # One tiny database read every few days counts as activity. It uses only the public
-# publishable key already shipped with the app; row-level security returns no rows.
+# publishable key already shipped with the app. Signed-out users have no grant on tasks, so a
+# healthy database refuses the read with Postgres error 42501, which PostgREST sends as HTTP 401.
 on:
   schedule:
     - cron: '17 3 */3 * *'  # 03:17 UTC every third day of the month
@@ -22,8 +23,10 @@ jobs:
         run: |
           url=$(jq -r .url desktop/release/public-settings.json)
           key=$(jq -r .key desktop/release/public-settings.json)
-          status=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 \
+          status=$(curl -sS -o body.json -w '%{http_code}' --max-time 30 \
             -H "apikey: $key" "$url/rest/v1/tasks?select=id&limit=1")
-          echo "Supabase answered HTTP $status"
-          # A failure here usually means the project is already paused: restore it in the dashboard.
-          test "$status" = 200
+          code=$(jq -r '.code? // empty' body.json 2>/dev/null || true)
+          echo "Supabase answered HTTP $status ${code:+(code $code)}"
+          # 42501 comes from Postgres itself, so the database is awake. Any other failure usually
+          # means the project is paused (restore it in the dashboard) or the key was replaced.
+          test "$status" = 200 || test "$code" = 42501
