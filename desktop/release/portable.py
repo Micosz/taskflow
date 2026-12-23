@@ -627,7 +627,7 @@ class Widgets:
         self.button(toolbar, "‹", lambda: self.shift(-1), kind="outline", size=11, padx=7, pady=0).pack(side="right", padx=4)
         self.button(toolbar, self.tr("วันนี้", "Today"), self.today, kind="quiet", size=9).pack(side="right", padx=2)
 
-        days = list(calendar.Calendar().itermonthdates(self.month.year, self.month.month))
+        days = list(calendar.Calendar(calendar.SUNDAY).itermonthdates(self.month.year, self.month.month))
         weeks = len(days) // 7
         cell_h, head_h = 34, 24
         grid = tk.Canvas(frame, bg=PAPER, highlightthickness=0, height=head_h + weeks * cell_h + 4)
@@ -636,6 +636,7 @@ class Widgets:
         marked = {task["due_date"] for task in tasks}
         today = dt.date.today()
         names = TH_DAYS if self.thai else [d[0] for d in EN_DAYS]
+        names = names[-1:] + names[:-1]  # The lists follow date.weekday(), which starts on Monday.
 
         def draw(width):
             grid.delete("all")
