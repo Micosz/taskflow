@@ -278,6 +278,14 @@ class Motion:
     def stop(self, key):
         self.tweens = [tween for tween in self.tweens if tween[5] != key]
 
+    def finish(self, key):
+        """Jump to the end now. Relative moves must land before anything else positions the same items."""
+        for tween in [tween for tween in self.tweens if tween[5] == key]:
+            self.tweens.remove(tween)
+            tween[2](1.0)
+            if tween[4]:
+                tween[4]()
+
     def running(self, key):
         return any(tween[5] == key for tween in self.tweens)
 
@@ -395,7 +403,7 @@ class Surface:
     def text(self, x, y, text, font, fill, anchor="nw", tags=(), **options):
         return self.cv.create_text(x, y, text=text, font=font, fill=fill, anchor=anchor, tags=tags, **options)
 
-    def slide(self, items, dx, dy, seconds=0.42, delay=0.0, ease=ease_out, start_shifted=True, done=None):
+    def slide(self, items, dx, dy, seconds=0.42, delay=0.0, ease=ease_out, start_shifted=True, done=None, key=None):
         """Move items by (dx, dy). start_shifted: they begin away from their place and arrive at it."""
         if not self.motion.enabled:
             if not start_shifted:
@@ -414,7 +422,7 @@ class Surface:
             sign = -1 if start_shifted else 1
             for item in items:
                 self.cv.move(item, sign * dx * change, sign * dy * change)
-        self.motion.run(seconds, step, delay, ease, done)
+        self.motion.run(seconds, step, delay, ease, done, key)
 
     def fade(self, items, seconds=0.42, delay=0.0, out=False, done=None):
         if not self.motion.enabled:

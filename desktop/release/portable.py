@@ -903,6 +903,7 @@ class Pane:
     def draw_month(self, reason, width):
         app, surface, cv = self.app, self.main, self.main.cv
         turn = {"next": 1, "previous": -1}.get(reason, 0)
+        self.motion.finish((self, "turn"))
         if turn:  # The old month drifts out one side while the new one arrives from the other.
             old = [item for item in cv.find_withtag("month") if cv.type(item) != "line"]
             for item in cv.find_withtag("month"):
@@ -937,7 +938,7 @@ class Pane:
         self.halo = surface.image(x, y, self.sprites.panel(30, 30, 15), anchor="center", tags="month")
         self.today_ring = surface.image(x, y, self.sprites.panel(28, 28, 14), anchor="center", tags="month")
         self.disc = surface.image(x, y, self.sprites.panel(29, 29, 14.5, OLIVE), anchor="center", tags="month")
-        self.numbers = {}
+        self.numbers, self.lifted = {}, set()
         rows = {}
         for index, day in enumerate(self.days):
             x, y = self.centre(index)
@@ -953,7 +954,7 @@ class Pane:
         marks = [self.disc, self.today_ring]
         if turn:
             surface.fade(moving + [item for row in rows.values() for item in row], 0.32, delay=0.08)
-            surface.slide(moving + marks + dots + [item for row in rows.values() for item in row], 44 * turn, 0, 0.36)
+            surface.slide(moving + marks + dots + [item for row in rows.values() for item in row], 44 * turn, 0, 0.36, key=(self, "turn"))
         elif reason in ("first", "language"):
             surface.appear(moving, delay=0.15, dx=-10, dy=0)
             for index, row in rows.items():
@@ -972,6 +973,7 @@ class Pane:
     def move_selection(self, jump=False):
         """The olive disc glides from the old day to the new one."""
         cv, app, today = self.main.cv, self.app, dt.date.today()
+        self.motion.finish((self, "turn"))
         for day, item in self.numbers.items():
             ink, weight = self.day_look(day)
             cv.itemconfigure(item, fill=ink, font=self.app.face(10, weight))
@@ -1029,7 +1031,9 @@ class Pane:
         for index, day in enumerate(self.days):
             x, y = self.centre(index)
             tasks = due.get(day.isoformat(), [])[:3]
-            cv.coords(self.numbers[day], x, y - (3 if tasks else 0))
+            if bool(tasks) != (day in self.lifted):  # Make room for the dots; relative, as the number may be moving.
+                cv.move(self.numbers[day], 0, -3 if tasks else 3)
+                self.lifted ^= {day}
             for place, task in enumerate(tasks):
                 ink = OLIVE_INK if day == self.app.selected else WARM_INK if day < today else course_ink(task.get("category") or "")
                 cv.create_image(x + (place - (len(tasks) - 1) / 2) * 6, y + 9, image=self.sprites.panel(5, 5, 2.5, ink), tags=("month", "dots"))
