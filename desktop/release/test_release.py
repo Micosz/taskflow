@@ -63,10 +63,13 @@ class ReleaseTests(unittest.TestCase):
                 time.sleep(0.01)
 
         def check(app, moment):
-            for pane in app.panes:
-                bits = style(ctypes.c_void_p(portable.top_level_handle(pane.win)), -20)  # GWL_EXSTYLE
-                self.assertTrue(bits & 0x80, f"{pane.kind} has no tool window style {moment}: {bits & 0xFFFFFFFF:#x}")
-                self.assertFalse(bits & 0x40000, f"{pane.kind} asks for a taskbar button {moment}")
+            windows = [(pane.kind, pane.win) for pane in app.panes] + ([("settings", app.dialog)] if app.dialog else [])
+            for kind, win in windows:
+                handle = ctypes.c_void_p(portable.top_level_handle(win))
+                self.assertTrue(ctypes.WinDLL("user32").IsWindow(handle))
+                bits = style(handle, -20)  # GWL_EXSTYLE
+                self.assertTrue(bits & 0x80, f"{kind} has no tool window style {moment}: {bits & 0xFFFFFFFF:#x}")
+                self.assertFalse(bits & 0x40000, f"{kind} asks for a taskbar button {moment}")
 
         with tempfile.TemporaryDirectory() as directory:
             settings = json.loads((Path(__file__).parent / "public-settings.json").read_text(encoding="utf-8"))
@@ -85,6 +88,9 @@ class ReleaseTests(unittest.TestCase):
                 app.toggle_theme()
                 settle(root, 1.5)
                 check(app, "after changing theme")
+                app.preferences()
+                settle(root, 0.6)
+                check(app, "with settings open")
                 app.close()
 
 
