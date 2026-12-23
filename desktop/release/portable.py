@@ -127,6 +127,23 @@ def system_animations():
         return True
 
 
+def no_taskbar_button(win):
+    """Ask Tk itself for the tool window style. A frameless window starts with it, but Tk drops it on the first
+    change of -alpha, and fading the widgets in then put a button with Tk's feather on the taskbar."""
+    if sys.platform == "win32":
+        win.attributes("-toolwindow", True)
+
+
+def use_own_icon(root):
+    """TaskFlow's icon instead of Tk's feather wherever Windows still shows one, such as native title bars."""
+    if sys.platform == "win32":
+        try:
+            from tray_windows import icon_file
+            root.iconbitmap(default=str(icon_file()))
+        except (ImportError, tk.TclError):
+            pass  # Decoration only.
+
+
 def top_level_handle(win):
     import ctypes
     from ctypes import wintypes
@@ -216,6 +233,7 @@ class Pane:
         if app.frameless:
             # No title bar, no taskbar button and not always-on-top: other apps cover it like a desktop widget.
             win.overrideredirect(True)
+            no_taskbar_button(win)
         try:
             win.geometry(app.settings.get(setting, default))
         except tk.TclError:
@@ -1078,6 +1096,7 @@ class Widgets:
         # Without a tray icon there would be no way to quit, so keep native title bars then.
         self.frameless = self.tray is not None
         self.root.withdraw()
+        use_own_icon(root)
         self.build_windows()
         self.root.bind_all("<MouseWheel>", self.on_wheel)
         self.root.bind_all("<Button-4>", lambda e: self.on_wheel(e, -1))
@@ -1265,6 +1284,8 @@ class Widgets:
         dialog.withdraw()
         dialog.title(self.tr("ตั้งค่า TaskFlow", "TaskFlow settings"))
         dialog.resizable(False, False)
+        if self.frameless:
+            no_taskbar_button(dialog)
         surface = Surface(self.motion, self.sprites, dialog, PAPER, width=width, height=300 if signed_in else 250)
         surface.cv.pack()
         surface.cv.create_image(width, 0, anchor="ne", image=self.sprites.art("sky-dark" if self.dark else "sky-light"), tags="scene")
