@@ -46,14 +46,19 @@ them, and show completed reminders to reopen them. Completion syncs to your acco
 refreshes every 30 seconds and keeps the last successful tasks offline. Use Web to
 add/edit tasks or edit/delete undated Todo.
 
+Each widget is painted as part of one olive grove: a branch that sways over your tasks, the
+moon in its real phase for the day you pick, and wild grasses under Todo, with fireflies that lean
+towards the mouse. Buttons sit in the strip along the bottom. Settings has an Animation switch, and
+the background also rests while a full-screen or maximised app covers it.
+
 The widgets have no title bar or close button, no taskbar button, and never stay on top:
 other apps cover them like part of the desktop. Drag a widget by its title to move it and
 by the ◢ corner to resize it. To hide, show or quit, use the TaskFlow icon in the taskbar's
 notification area (bottom right, possibly under the ˄ arrow): left-click hides/shows all
-three, right-click opens a menu with Open web, Dark/Light theme, Settings and Quit. The ☾ / ☀ button in each widget also switches between light and dark. Launching TaskFlowWidget.exe
+three, right-click opens a menu with Open web, Dark/Light theme, Settings and Quit. The moon / sun button in each widget also switches between light and dark. Launching TaskFlowWidget.exe
 while it is already running only points you to that icon. If the tray icon cannot be created,
 the widgets fall back to normal windows whose close button quits. Before installing a newer
-version, choose Quit from the tray menu. Windows uses an opaque background;
+version, choose Quit from the tray menu. Windows uses a painted, opaque background;
 KDE's wallpaper blur is specific to Plasma. There are no native deadline notifications
 on Windows in this release. MFA/CAPTCHA sign-in is not supported by either desktop client.
 
@@ -82,7 +87,7 @@ Quit from the TaskFlow tray icon, then delete `%LOCALAPPDATA%\TaskFlowWidget`. C
 
 ## Preferences and restoring a new computer
 
-Portable widgets: Settings → Export settings saves language, size and window position.
+Portable widgets: Settings → Export settings saves language, theme, animation, size and window position.
 Put that JSON in your own backed-up folder, and use Settings → Restore settings after
 reinstalling. This file excludes login tokens, passwords, task titles and cached data.
 KDE widgets retry a missing companion automatically at 2/4/8 seconds, capped at

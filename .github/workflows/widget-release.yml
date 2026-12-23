@@ -26,7 +26,7 @@ jobs:
       - name: Set Windows product version
         run: python desktop/release/build_release.py --windows-version-file windows-version.txt
       - name: Build executable
-        run: python -m PyInstaller --noconfirm --onefile --windowed --name TaskFlowWidget --icon desktop/release/taskflow.ico --version-file windows-version.txt --paths desktop/kde-widget --add-data "desktop/release/public-config.json;." --add-data "desktop/release/taskflow.ico;." desktop/release/portable.py
+        run: python -m PyInstaller --noconfirm --onefile --windowed --name TaskFlowWidget --icon desktop/release/taskflow.ico --version-file windows-version.txt --paths desktop/kde-widget --add-data "desktop/release/public-config.json;." --add-data "desktop/release/taskflow.ico;." --add-data "desktop/release/art;art" desktop/release/portable.py
       - name: Smoke test and package
         shell: pwsh
         run: |

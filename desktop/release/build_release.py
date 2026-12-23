@@ -56,7 +56,7 @@ def build(output):
         relative = Path(filename).relative_to("desktop")
         if relative.name.startswith("test_"):
             continue
-        if relative.parts[0] == "release" and relative.name not in {"portable.py", "public-settings.json", "configure_kde.py", "install_portable.py", "uninstall.sh"}:
+        if relative.parts[0] == "release" and relative.parts[1] != "art" and relative.name not in {"portable.py", "stage.py", "public-settings.json", "configure_kde.py", "install_portable.py", "uninstall.sh"}:
             continue
         target = folder / relative
         target.parent.mkdir(parents=True, exist_ok=True)
