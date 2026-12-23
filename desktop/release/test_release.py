@@ -2,10 +2,13 @@
 import datetime as dt
 import json
 from pathlib import Path
+import sys
 import tempfile
+import time
 import unittest
 import zipfile
 from build_release import validate_public
+import portable
 from portable import course_ink, read_settings
 from stage import ART, GROW, SWAY, moon_phase
 
@@ -45,6 +48,44 @@ class ReleaseTests(unittest.TestCase):
         self.assertAlmostEqual(moon_phase(dt.date(2026, 12, 24)), 0.5, delta=0.03)  # full moon
         self.assertLess(min(moon_phase(dt.date(2026, 12, 9)), 1 - moon_phase(dt.date(2026, 12, 9))), 0.03)  # new moon
         self.assertEqual(course_ink("CS361 — Software Eng"), course_ink("cs361"))  # same rule as the website
+
+    @unittest.skipUnless(sys.platform == "win32", "taskbar buttons are a Windows matter")
+    def test_widgets_never_get_a_taskbar_button(self):
+        import ctypes
+        import tkinter as tk
+        from unittest import mock
+        style = ctypes.WinDLL("user32").GetWindowLongW
+
+        def settle(root, seconds):
+            end = time.monotonic() + seconds
+            while time.monotonic() < end:
+                root.update()
+                time.sleep(0.01)
+
+        def check(app, moment):
+            for pane in app.panes:
+                bits = style(ctypes.c_void_p(portable.top_level_handle(pane.win)), -20)  # GWL_EXSTYLE
+                self.assertTrue(bits & 0x80, f"{pane.kind} has no tool window style {moment}: {bits & 0xFFFFFFFF:#x}")
+                self.assertFalse(bits & 0x40000, f"{pane.kind} asks for a taskbar button {moment}")
+
+        with tempfile.TemporaryDirectory() as directory:
+            settings = json.loads((Path(__file__).parent / "public-settings.json").read_text(encoding="utf-8"))
+            workspace = portable.Workspace(settings, Path(directory) / "state")
+            workspace.sync = workspace.sync_todos = workspace.snapshot
+            root = tk.Tk()
+            with mock.patch.object(portable.Widgets, "start_tray", lambda self: mock.Mock()):
+                app = portable.Widgets(root, workspace, Path(directory))
+                settle(root, 1.2)
+                check(app, "after opening")
+                app.toggle_visible()
+                settle(root, 0.6)
+                app.toggle_visible()
+                settle(root, 0.8)
+                check(app, "after hiding and showing")
+                app.toggle_theme()
+                settle(root, 1.5)
+                check(app, "after changing theme")
+                app.close()
 
 
 if __name__ == "__main__":
