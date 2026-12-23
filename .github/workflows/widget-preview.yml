@@ -1,0 +1,41 @@
+name: Preview Windows widgets
+# Builds the Windows widgets for a pull request, so they can be seen and tried before a release.
+on:
+  pull_request:
+    paths: ['desktop/release/**', 'desktop/kde-widget/bridge.py', '.github/workflows/widget-preview.yml']
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install pyinstaller==6.16.0 pillow
+      - run: python -c "import shutil; shutil.copy2('desktop/release/public-settings.json', 'desktop/release/public-config.json')"
+      - run: python -m unittest discover -s desktop/release -p "test_*.py"
+      - run: python -m PyInstaller --noconfirm --onefile --windowed --name TaskFlowWidget --icon desktop/release/taskflow.ico --paths desktop/kde-widget --add-data "desktop/release/public-config.json;." --add-data "desktop/release/taskflow.ico;." --add-data "desktop/release/art;art" desktop/release/portable.py
+      - name: Smoke test
+        shell: pwsh
+        run: |
+          $proc = Start-Process dist/TaskFlowWidget.exe -ArgumentList '--smoke-test' -PassThru
+          if (-not $proc.WaitForExit(30000)) { $proc.Kill(); throw 'Widget smoke test timed out' }
+          if ($proc.ExitCode -ne 0) { throw 'Widget smoke test failed' }
+      - name: Photograph both themes with sample data
+        shell: pwsh
+        run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+          foreach ($theme in 'dark', 'light') {
+            $proc = Start-Process dist/TaskFlowWidget.exe -ArgumentList '--preview', '--theme', $theme -PassThru
+            Start-Sleep 9
+            python -c "from PIL import ImageGrab; ImageGrab.grab().save('dist/preview-$theme.png')"
+            Stop-Process -Name TaskFlowWidget -Force
+            Start-Sleep 1
+          }
+          Copy-Item desktop/release/Install.cmd, desktop/release/Uninstall.cmd dist/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TaskFlow-Widgets-preview-Windows-x64
+          path: dist/

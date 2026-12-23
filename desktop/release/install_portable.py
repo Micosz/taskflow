@@ -11,8 +11,9 @@ data = Path(os.environ.get("XDG_DATA_HOME", home / ".local/share"))
 config = Path(os.environ.get("XDG_CONFIG_HOME", home / ".config"))
 target = data / "taskflow-portable"
 target.mkdir(parents=True, exist_ok=True, mode=0o700)
-for filename in ["portable.py", "public-config.json"]:
+for filename in ["portable.py", "stage.py", "public-config.json"]:
     shutil.copy2(source / filename, target / filename)
+shutil.copytree(source / "art", target / "art", dirs_exist_ok=True)
 # Same-directory import works in source and frozen Windows builds.
 shutil.copy2(source.parent / "kde-widget/bridge.py", target / "bridge.py")
 command = '"' + sys.executable.replace('"', '\\"') + '" "' + str(target / "portable.py").replace('"', '\\"').replace('%', '%%') + '"'

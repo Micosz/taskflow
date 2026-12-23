@@ -30,7 +30,7 @@ PlasmoidItem {
     function dateKey(d) { return d.getFullYear() + "-" + ("0" + (d.getMonth()+1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
     function cellDate(index) {
         var first = new Date(year, month, 1);
-        var offset = (first.getDay() + 6) % 7;
+        var offset = first.getDay();
         return new Date(year, month, index - offset + 1, 12);
     }
     function countFor(key) { return workspace.tasks.filter(t => t.due_date === key).length; }
@@ -114,7 +114,7 @@ PlasmoidItem {
                 }
                 RowLayout {
                     Layout.fillWidth: true
-                    Repeater { model: root.thai ? ["จ", "อ", "พ", "พฤ", "ศ", "ส", "อา"] : ["M", "T", "W", "T", "F", "S", "S"]; PC.Label { required property string modelData; text: modelData; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; color: design.muted; font.pixelSize: 11 } }
+                    Repeater { model: root.thai ? ["อา", "จ", "อ", "พ", "พฤ", "ศ", "ส"] : ["S", "M", "T", "W", "T", "F", "S"]; PC.Label { required property string modelData; text: modelData; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; color: design.muted; font.pixelSize: 11 } }
                 }
                 GridLayout {
                     Layout.fillWidth: true; columns: 7; rowSpacing: 4; columnSpacing: 4
