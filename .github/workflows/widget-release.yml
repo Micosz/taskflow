@@ -49,6 +49,8 @@ jobs:
           gh release upload $env:RELEASE_VERSION "TaskFlow-Widgets-$version-Windows-x64.zip" SHA256SUMS-Windows.txt --clobber
   linux:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -66,6 +68,14 @@ jobs:
         run: python -m unittest discover -s desktop/release -p 'test_*.py' -v
       - name: Smoke test portable windows
         run: xvfb-run -a python desktop/release/portable.py --smoke-test
+      - name: Build Linux archive
+        run: python desktop/release/build_release.py --output dist
+      - name: Upload Linux files to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${RELEASE_VERSION#v}"
+          gh release upload "$RELEASE_VERSION" "dist/TaskFlow-Widgets-$version-Linux.tar.gz" dist/SHA256SUMS-Linux.txt --clobber
   macos:
     runs-on: ubuntu-latest
     permissions:
