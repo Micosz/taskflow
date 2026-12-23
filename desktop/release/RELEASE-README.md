@@ -1,4 +1,4 @@
-# TaskFlow Widgets — v1.1.0
+# TaskFlow Widgets — v1.2.0
 
 After reinstalling your OS, download this release again, install, and sign in to the
 same TaskFlow account. Cloud tasks return from Supabase. Guest-only browser data
@@ -6,7 +6,7 @@ is not a cloud backup: move it into your account before erasing your OS.
 
 ## Linux: Ubuntu/Debian, Fedora/RHEL family
 
-Extract `TaskFlow-Widgets-1.1.0-Linux.tar.gz`, open a terminal in its folder, run:
+Extract `TaskFlow-Widgets-1.2.0-Linux.tar.gz`, open a terminal in its folder, run:
 
 ```bash
 ./install.sh
@@ -34,7 +34,7 @@ It never includes a password, a session, or a private loopback credential.
 
 ## Windows 10/11 x64
 
-Extract `TaskFlow-Widgets-1.1.0-Windows-x64.zip` into a normal folder (not inside the zip).
+Extract `TaskFlow-Widgets-1.2.0-Windows-x64.zip` into a normal folder (not inside the zip).
 Double-click `Install.cmd`. It installs only for your account under
 `%LOCALAPPDATA%\TaskFlowWidget` and starts automatically at sign-in. No Python, Node,
 admin privileges, or separate service is required. To try without installing,
