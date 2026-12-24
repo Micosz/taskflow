@@ -24,7 +24,7 @@ from bridge import Workspace, CloudError, save_private
 from stage import Motion, Scene, Sprites, Surface, clamp, ease_in_out, ease_out, mix, spring
 
 WEB_URL = "https://taskflow-ruddy-one.vercel.app/"
-SETTINGS_KEYS = {"task_geometry", "calendar_geometry", "todo_geometry", "language", "theme", "motion"}
+SETTINGS_KEYS = {"task_geometry", "calendar_geometry", "todo_geometry", "language", "theme", "motion", "layout"}
 
 # The web app's notebook palettes (src/app/notebook.css): paper, ink, olive and a red margin rule,
 # in its light theme and its dark theme. apply_theme() swaps these module-level colours.
@@ -237,6 +237,7 @@ class Pane:
         try:
             win.geometry(app.settings.get(setting, default))
         except tk.TclError:
+            app.settings.pop(setting, None)
             win.geometry(default)
         # Framed fallback: native title bars retain move/resize/minimize and never force always-on-top over games.
         # Frameless: ignore Alt+F4 so the widgets close only from the tray menu.
@@ -251,7 +252,8 @@ class Pane:
         self.scene = Scene(app, self.main, plant, offset, theme, moon=kind == "calendar")
         self.scene.paused = lambda: self.covered or app.hidden
         self.main.cv.bind("<Configure>", self.on_configure)
-        win.bind("<Configure>", lambda event: self.save_geometry() if event.widget == win else None)
+        if not app.frameless:  # Frameless windows save when a drag ends, so moves made by Windows itself are not remembered.
+            win.bind("<Configure>", lambda event: self.save_geometry() if event.widget == win else None)
         for surface in (self.main, self.list):
             surface.cv.bind("<Motion>", self.follow, add="+")
             surface.cv.bind("<Leave>", lambda _: setattr(self.scene, "pointer", None), add="+")
@@ -261,6 +263,18 @@ class Pane:
 
     def save_geometry(self):
         self.app.settings[self.setting] = self.win.geometry()
+
+    def moved(self):
+        """Keep a new place at once: signing out or shutting down never reaches close()."""
+        self.win.update_idletasks()
+        self.save_geometry()
+        self.app.save_settings()
+
+    def hold(self):
+        """Locked layout: go back if a resolution change, a monitor or another program moved this window."""
+        saved = self.app.settings.get(self.setting)
+        if self.app.locked and saved and self.win.state() == "normal" and self.win.geometry() != saved:
+            self.win.geometry(saved)
 
     def destroy(self):
         self.scene.close()
@@ -437,7 +451,7 @@ class Pane:
         task = surface.text(SIDE + 12, 14, "Task", face, INK, tags="frame")
         flow = surface.text(SIDE + 12 + face.measure("Task"), 14, "Flow", face, OLIVE, tags="frame")
         caption = self.text(surface, SIDE + 13, 14 + face.metrics("linespace"), self.tr(*self.subtitle), 9, QUIET, group="frame")
-        if self.app.frameless:
+        if self.app.frameless and not self.app.locked:
             self.draggable()
         # Toolbar: a frosted strip, so the buttons stay readable over the hills and grass.
         middle = height - 12 - BAR / 2
@@ -452,7 +466,7 @@ class Pane:
                 self.sync_icon = items[1]
             parts += items
             right -= used + 1
-        if self.app.frameless:
+        if self.app.frameless and not self.app.locked:
             self.resize_grip(width, height)
         if first:
             self.motion.run(0.5, lambda t: cv.coords(rule, SIDE + 1, 18, SIDE + 1, 18 + 40 * t), delay=0.1)
@@ -470,7 +484,11 @@ class Pane:
         def drag(event):
             dx, dy = win._drag_offset
             win.geometry(f"+{event.x_root - dx}+{event.y_root - dy}")
-        self.main.spot((0, 0, self.size[0], TOP - 8), press=press, drag=drag, release=lambda _: self.app.fade_window(win, 1.0, 0.2), cursor="fleur", group="frame")
+
+        def release(_):
+            self.app.fade_window(win, 1.0, 0.2)
+            self.moved()
+        self.main.spot((0, 0, self.size[0], TOP - 8), press=press, drag=drag, release=release, cursor="fleur", group="frame")
 
     def resize_grip(self, width, height):
         win, cv = self.win, self.main.cv
@@ -484,7 +502,7 @@ class Pane:
             x, y, start_width, start_height = win._resize_start
             min_width, min_height = win.minsize()
             win.geometry(f"{max(min_width, start_width + event.x_root - x)}x{max(min_height, start_height + event.y_root - y)}")
-        self.main.spot((width - 32, height - 33, width, height), press=press, drag=drag, cursor="size_nw_se", group="frame")
+        self.main.spot((width - 32, height - 33, width, height), press=press, drag=drag, release=lambda _: self.moved(), cursor="size_nw_se", group="frame")
 
     def spin(self):
         """Turn the sync icon for as long as work is running, always finishing the turn."""
@@ -1091,6 +1109,7 @@ class Widgets:
         self.hidden = False
         self.sprites = Sprites(root)
         self.motion = Motion(root, self.settings.get("motion", "on" if system_animations() else "off") == "on")
+        self.frameless = False
         self.tray = self.start_tray()
         # Windows: frameless desktop widgets with no close button; quit from the tray icon instead.
         # Without a tray icon there would be no way to quit, so keep native title bars then.
@@ -1192,6 +1211,7 @@ class Widgets:
             (self.tr("แสดง widget", "Show widgets") if self.hidden else self.tr("ซ่อน widget", "Hide widgets"), run(self.toggle_visible)),
             (self.tr("เปิดเว็บ TaskFlow", "Open TaskFlow web"), run(lambda: webbrowser.open(WEB_URL))),
             (self.tr("ธีมสว่าง", "Light theme") if self.dark else self.tr("ธีมมืด", "Dark theme"), run(self.toggle_theme)),
+            (self.tr("ปลดล็อกตำแหน่ง", "Unlock layout") if self.locked else self.tr("ล็อกตำแหน่ง", "Lock layout"), run(self.toggle_lock)),
             (self.tr("ตั้งค่า", "Settings"), run(self.preferences)),
             None,
             (self.tr("ออกจาก TaskFlow", "Quit TaskFlow"), run(self.close)),
@@ -1214,8 +1234,11 @@ class Widgets:
         start = win.attributes("-alpha")
         self.motion.run(seconds, lambda t: win.attributes("-alpha", start + (goal - start) * t), delay, done=done, key=(str(win), "alpha"))
 
-    def close(self):
+    def save_settings(self):
         save_private(self.folder / "preferences.json", self.settings)
+
+    def close(self):
+        self.save_settings()
         if self.tray:
             self.tray.stop()
         self.root.destroy()
@@ -1244,7 +1267,7 @@ class Widgets:
     def toggle_theme(self):
         # Colours are baked into every sprite, so fade out, rebuild the three windows in place, and fade back in.
         self.settings["theme"] = "light" if self.dark else "dark"
-        save_private(self.folder / "preferences.json", self.settings)
+        self.save_settings()
         if self.dialog:
             self.dialog.destroy()
         if not self.motion.enabled or self.hidden:
@@ -1254,15 +1277,30 @@ class Widgets:
             self.fade_window(pane.win, 0.0, 0.18)
         self.motion.run(0.001, lambda _: None, delay=0.22, done=lambda: self.root.after_idle(self.rebuild), key="theme")
 
+    @property
+    def locked(self):
+        return self.frameless and self.settings.get("layout") == "locked"
+
+    def toggle_lock(self):
+        """Lock the three widgets where they are now, or let them be dragged again."""
+        lock = not self.locked
+        if lock:
+            for pane in self.panes:
+                pane.save_geometry()
+        self.settings["layout"] = "locked" if lock else "free"
+        self.save_settings()
+        for pane in self.panes:
+            pane.draw("resize")
+
     def toggle_language(self):
         self.settings["language"] = "en" if self.thai else "th"
-        save_private(self.folder / "preferences.json", self.settings)
+        self.save_settings()
         self.render("language")
 
     def toggle_motion(self):
         self.motion.enabled = not self.motion.enabled
         self.settings["motion"] = "on" if self.motion.enabled else "off"
-        save_private(self.folder / "preferences.json", self.settings)
+        self.save_settings()
         if not self.motion.enabled:  # Finish whatever was moving, so nothing stops half way.
             for tween in self.motion.tweens:
                 try:
@@ -1327,7 +1365,7 @@ class Widgets:
             name = filedialog.askopenfilename(filetypes=[("JSON", "*.json")], parent=dialog)
             if name:
                 self.settings.update(read_settings(Path(name)))
-                save_private(self.folder / "preferences.json", self.settings)
+                self.save_settings()
                 self.motion.enabled = self.settings.get("motion", "on") == "on"
                 dialog.destroy()
                 self.rebuild()
@@ -1352,6 +1390,7 @@ class Widgets:
 
     def every_second(self):
         for pane in self.panes:
+            pane.hold()
             pane.covered = window_covered(pane.win)
             pane.minute()
         self.root.after(1000, self.every_second)

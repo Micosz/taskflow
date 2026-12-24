@@ -93,6 +93,43 @@ class ReleaseTests(unittest.TestCase):
                 check(app, "with settings open")
                 app.close()
 
+    @unittest.skipUnless(sys.platform == "win32", "frameless widgets are a Windows matter")
+    def test_locked_layout_comes_back(self):
+        import tkinter as tk
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            settings = json.loads((Path(__file__).parent / "public-settings.json").read_text(encoding="utf-8"))
+            (folder / "preferences.json").write_text(json.dumps({"motion": "off", "task_geometry": "380x520+86+61"}))
+
+            def start():
+                workspace = portable.Workspace(settings, folder / "state")
+                workspace.sync = workspace.sync_todos = workspace.snapshot
+                root = tk.Tk()
+                app = portable.Widgets(root, workspace, folder)
+                root.update()
+                return root, app
+
+            with mock.patch.object(portable.Widgets, "start_tray", lambda self: mock.Mock()):
+                root, app = start()
+                app.toggle_lock()
+                places = [pane.win.geometry() for pane in app.panes]
+                self.assertEqual(places[0], "380x520+86+61")
+                for pane in app.panes:
+                    pane.win.geometry("400x500+5+5")
+                root.update()
+                for pane in app.panes:
+                    pane.hold()
+                root.update()
+                self.assertEqual([pane.win.geometry() for pane in app.panes], places)
+                root.destroy()  # Like a shutdown: close() never runs.
+                root, app = start()
+                self.assertTrue(app.locked)
+                self.assertEqual([pane.win.geometry() for pane in app.panes], places)
+                app.toggle_lock()
+                self.assertFalse(app.locked)
+                app.close()
+
 
 if __name__ == "__main__":
     unittest.main()
