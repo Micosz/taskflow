@@ -5,7 +5,7 @@ Projects, an interactive task graph, and a separate undated Todo list. Use it as
 for private Supabase storage and cross-device synchronization.
 
 [Open TaskFlow](https://taskflow-ruddy-one.vercel.app/) ·
-[Download desktop v1.2.1](https://github.com/Micosz/taskflow/releases/tag/v1.2.1)
+[Download desktop v1.2.2](https://github.com/Micosz/taskflow/releases/tag/v1.2.2)
 
 ## Develop
 
@@ -53,7 +53,7 @@ Project configuration, environment files and dependency manifests stay at the ro
 - [KDE companion, reminders, privacy and removal](desktop/kde-widget/README.md)
 - [Historical design QA](docs/archive/design-qa.md)
 
-Desktop v1.2.1 supports Windows 10/11 x64, Linux with Python 3.10+, and macOS with Übersicht.
+Desktop v1.2.2 supports Windows 10/11 x64, Linux with Python 3.10+, and macOS with Übersicht.
 Plasma 6 uses native widgets with frosted backgrounds and deadline reminders;
 GNOME/other desktops use opaque, movable portable windows; Windows uses frameless desktop widgets with a tray icon.
 The download includes three widgets/windows: scheduled tasks, calendar, and undated
